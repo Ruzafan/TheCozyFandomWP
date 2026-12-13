@@ -86,21 +86,9 @@ function cozyGetCookie(name) {
    Visibility and GA/GTM loading are decided here, client-side, from the
    visitor's actual cookie on every page view. */
 function cozySyncConsentOffset(show) {
-    var banner = document.getElementById('cozy-consent-banner');
-    if (!show || !banner) {
-        document.body.classList.remove('cozy-consent-visible');
-        document.documentElement.style.removeProperty('--cozy-consent-h');
-        return;
-    }
-    document.body.classList.add('cozy-consent-visible');
-    var h = banner.offsetHeight || 76;
-    document.documentElement.style.setProperty('--cozy-consent-h', h + 'px');
+    if (!document.body) return;
+    document.body.classList.toggle('cozy-consent-visible', !!show);
 }
-window.addEventListener('resize', function () {
-    if (document.body && document.body.classList.contains('cozy-consent-visible')) {
-        cozySyncConsentOffset(true);
-    }
-}, { passive: true });
 function cozyEncodeConsent(prefs) {
     if (prefs.analytics && prefs.marketing) return 'all';
     if (prefs.analytics) return 'analytics';
@@ -1970,6 +1958,7 @@ document.addEventListener('click', function (e) {
                 var nlOpened = false;
                 var openNlOnce = function () {
                     if (nlOpened || localStorage.getItem('cozy_newsletter_modal_dismissed')) return;
+                    if (document.body && document.body.classList.contains('cozy-consent-visible')) return;
                     nlOpened = true;
                     window.removeEventListener('scroll', onNlScroll);
                     document.removeEventListener('mouseout', onNlExit);

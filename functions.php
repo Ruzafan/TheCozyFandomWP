@@ -161,43 +161,58 @@ add_action( 'wp_footer', function() {
        `display:none` inline style can't win against `.flex{display:flex!important}`.
        Only an inline `!important` outranks that. */ ?>
     <div id="cozy-consent-banner" style="display:none !important"
-         class="fixed inset-x-0 bottom-0 z-[3000] bg-cozy-coffee text-white/90 px-4 sm:px-6 py-3.5 flex flex-col gap-3 shadow-2xl"
-         role="dialog" aria-label="Aviso de cookies">
-        <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
-            <p class="text-xs md:text-[13px] leading-relaxed m-0 flex-1">
-                Usamos cookies analíticas y de marketing para mejorar la tienda y medir nuestras campañas. No se activan hasta que eliges.
-                <a href="<?php echo esc_url( cozy_fandom_legal_link( 'politica-de-cookies' ) ); ?>" class="underline hover:text-cozy-mint">Más información</a>.
-            </p>
-            <div class="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
-                <button type="button" data-action="consent-toggle-prefs" aria-expanded="false" aria-controls="cozy-consent-prefs"
-                        class="border border-white/25 hover:border-white/55 text-white/80 hover:text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl transition-colors cursor-pointer bg-transparent">
-                    Configurar
+         class="fixed inset-0 z-[3000] bg-cozy-coffee/45 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-4 sm:p-6"
+         role="dialog" aria-modal="true" aria-labelledby="cozy-consent-title">
+        <div class="w-full max-w-[440px] bg-cozy-cream border border-cozy-sand rounded-[28px] p-5 sm:p-6 shadow-2xl text-cozy-coffee flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-start gap-3">
+                <span class="shrink-0 w-10 h-10 rounded-2xl bg-cozy-mintLight text-lg flex items-center justify-center shadow-2xs" aria-hidden="true">🍪</span>
+                <div class="min-w-0">
+                    <h2 id="cozy-consent-title" class="font-serif text-lg sm:text-xl font-bold text-cozy-coffee leading-snug m-0 mb-1">
+                        ¿Unas cookies para acompañar tu visita?
+                    </h2>
+                    <p class="text-xs sm:text-[13px] text-cozy-coffee/80 leading-relaxed m-0">
+                        Usamos cookies propias y de terceros para recordar tu experiencia, saber qué productos cozy gustan más y mostrarte novedades relevantes. Puedes aceptarlas, rechazarlas o elegir cuáles activar.
+                    </p>
+                </div>
+            </div>
+
+            <div id="cozy-consent-prefs" class="hidden border-t border-cozy-sand pt-3.5 flex flex-col gap-3">
+                <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-white/75 border border-cozy-sand/80 cursor-pointer m-0 text-xs">
+                    <input type="checkbox" id="cozy-consent-analytics" class="mt-0.5 accent-[#88C4B5] shrink-0">
+                    <span><strong class="text-cozy-coffee block">Analíticas</strong><span class="text-cozy-coffee/70">Nos ayudan a saber qué productos y secciones gustan más para mejorar la tienda.</span></span>
+                </label>
+                <label class="flex items-start gap-2.5 p-2.5 rounded-2xl bg-white/75 border border-cozy-sand/80 cursor-pointer m-0 text-xs">
+                    <input type="checkbox" id="cozy-consent-marketing" class="mt-0.5 accent-[#88C4B5] shrink-0">
+                    <span><strong class="text-cozy-coffee block">Marketing</strong><span class="text-cozy-coffee/70">Permiten medir nuestras campañas y mostrarte novedades que encajen contigo.</span></span>
+                </label>
+                <button type="button" data-action="consent-save"
+                        class="w-full bg-cozy-coffee hover:bg-cozy-coffee/90 text-white text-xs sm:text-[13px] font-bold px-4 py-2.5 rounded-2xl border-0 transition-colors cursor-pointer">
+                    Guardar preferencias
                 </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
                 <button type="button" data-action="consent-reject"
-                        class="border border-white/30 hover:border-white/60 text-white/85 hover:text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors cursor-pointer bg-transparent">
+                        class="w-full bg-white hover:bg-cozy-sand/40 text-cozy-coffee border border-cozy-sand text-xs sm:text-[13px] font-bold px-4 py-3 rounded-2xl transition-colors cursor-pointer">
                     Rechazar
                 </button>
                 <button type="button" data-action="consent-accept"
-                        class="bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee text-xs font-bold px-5 py-2.5 rounded-xl transition-colors border-0 cursor-pointer">
+                        class="w-full bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee border border-cozy-mint text-xs sm:text-[13px] font-bold px-4 py-3 rounded-2xl transition-colors cursor-pointer shadow-xs">
                     Aceptar todas
                 </button>
             </div>
-        </div>
-        <div id="cozy-consent-prefs" class="hidden border-t border-white/15 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex flex-col sm:flex-row gap-3 sm:gap-6 text-xs">
-                <label class="inline-flex items-start gap-2 cursor-pointer m-0">
-                    <input type="checkbox" id="cozy-consent-analytics" class="mt-0.5 accent-[#88C4B5]">
-                    <span><strong class="text-white">Analíticas</strong> <span class="text-white/70">(medir visitas y mejorar la tienda)</span></span>
-                </label>
-                <label class="inline-flex items-start gap-2 cursor-pointer m-0">
-                    <input type="checkbox" id="cozy-consent-marketing" class="mt-0.5 accent-[#88C4B5]">
-                    <span><strong class="text-white">Marketing</strong> <span class="text-white/70">(medición de campañas y anuncios)</span></span>
-                </label>
+
+            <div class="flex items-center justify-center gap-3 text-[11px] text-cozy-coffee/65 pt-0.5">
+                <button type="button" data-action="consent-toggle-prefs" aria-expanded="false" aria-controls="cozy-consent-prefs"
+                        class="bg-transparent border-0 p-0 text-[11px] font-semibold text-cozy-coffee/75 hover:text-cozy-coffee underline cursor-pointer">
+                    Configurar preferencias
+                </button>
+                <span aria-hidden="true">·</span>
+                <a href="<?php echo esc_url( cozy_fandom_legal_link( 'politica-de-cookies' ) ); ?>"
+                   class="text-cozy-coffee/75 hover:text-cozy-coffee underline">
+                    Política de cookies
+                </a>
             </div>
-            <button type="button" data-action="consent-save"
-                    class="self-start sm:self-auto bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-4 py-2 rounded-xl border border-white/25 transition-colors cursor-pointer shrink-0">
-                Guardar preferencias
-            </button>
         </div>
     </div>
     <?php

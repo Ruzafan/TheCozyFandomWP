@@ -3383,19 +3383,7 @@ body.woocommerce-order-received #primary {
   }
 }
 
-body.cozy-consent-visible .cozy-whatsapp-float,
-body.cozy-consent-visible #cozy-weather-container {
-  bottom: calc(var(--cozy-consent-h, 76px) + 1rem) !important;
-}
-
-body.cozy-consent-visible #ast-scroll-top {
-  bottom: calc(var(--cozy-consent-h, 76px) + 5rem) !important;
-}
-
-body.cozy-consent-visible .cozy-footer,
-body.cozy-consent-visible.woocommerce-checkout .site-main {
-  padding-bottom: calc(var(--cozy-consent-h, 76px) + 1.5rem) !important;
-}
+/* Cookie consent modal sits above floating widgets with its own backdrop */
 
 @media (max-width: 767px) {
   #masthead.cozy-hdr--checkout .cozy-hdr-inner {
