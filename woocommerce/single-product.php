@@ -64,7 +64,7 @@ while ( have_posts() ) :
                 <div class="flex items-center justify-between flex-wrap gap-3">
                     <?php if ( $cat_term ) : ?>
                     <a href="<?php echo esc_url( get_term_link( $cat_term ) ); ?>"
-                       class="self-start inline-flex items-center gap-2 bg-cozy-mintLight text-cozy-mint text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-cozy-mint/20 no-underline hover:bg-cozy-mint hover:text-white transition-colors">
+                       class="self-start inline-flex items-center gap-2 bg-cozy-mintLight text-cozy-mintInk text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-cozy-mint/25 no-underline hover:bg-cozy-mint hover:text-cozy-coffee transition-colors">
                         🌿 <?php echo esc_html( $cat_term->name ); ?>
                     </a>
                     <?php else : ?>
@@ -123,6 +123,27 @@ while ( have_posts() ) :
         <?php do_action( 'woocommerce_after_single_product' ); ?>
 
     </div>
+
+    <?php if ( $product->is_in_stock() && $product->is_purchasable() ) : ?>
+    <div id="cozy-sticky-atc"
+         class="cozy-sticky-atc md:hidden fixed inset-x-0 bottom-0 z-[997] bg-white/95 backdrop-blur-md border-t border-cozy-sand px-4 py-3 shadow-2xl"
+         aria-hidden="true">
+        <div class="flex items-center justify-between gap-3 max-w-lg mx-auto">
+            <div class="min-w-0 flex-1">
+                <p class="m-0 text-xs font-bold text-cozy-coffee truncate"><?php echo esc_html( $product->get_name() ); ?></p>
+                <p class="m-0 text-sm font-extrabold text-cozy-coffee leading-tight" id="cozy-sticky-atc-price">
+                    <?php echo wp_kses_post( $product->get_price_html() ); ?>
+                </p>
+            </div>
+            <button type="button"
+                    data-action="sticky-add-to-cart"
+                    id="cozy-sticky-atc-btn"
+                    class="shrink-0 bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee font-bold text-xs px-5 py-3 min-h-[44px] rounded-xl border-0 shadow-sm cursor-pointer transition-colors">
+                <?php echo $product->is_type( 'variable' ) ? 'Elegir opción' : 'Añadir al carrito'; ?>
+            </button>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <?php
 endwhile;

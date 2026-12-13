@@ -74,10 +74,16 @@ if ( ! empty( $cozy_lazy ) ) {
 
         <h3 class="font-bold text-xs sm:text-[13px] text-cozy-coffee/80 uppercase leading-snug flex-grow m-0">
             <a href="<?php echo esc_url( $product->get_permalink() ); ?>"
-               class="hover:text-cozy-mint transition-colors no-underline">
+               class="hover:text-cozy-mintInk transition-colors no-underline">
                 <?php echo esc_html( $product->get_name() ); ?>
             </a>
         </h3>
+
+        <?php if ( function_exists( 'cozy_is_blind_box_product' ) && cozy_is_blind_box_product( $product ) ) : ?>
+        <p class="m-0 text-[11px] font-medium text-cozy-mintInk bg-cozy-mintLight/80 border border-cozy-mint/25 rounded-lg px-2 py-0.5 self-start leading-snug">
+            1 unidad aleatoria (caja sorpresa)
+        </p>
+        <?php endif; ?>
 
         <?php
         $rating_count = $product->get_rating_count();

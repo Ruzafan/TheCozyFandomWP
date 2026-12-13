@@ -42,10 +42,13 @@ window.cozyLoadGTM = function () {
 <div id="page" class="hfeed site ast-page-builder-template">
 <a class="skip-link screen-reader-text" href="#main"><?php esc_html_e( 'Skip to content', 'astra' ); ?></a>
 
+<?php
+$cozy_minimal_checkout = function_exists( 'is_checkout' ) && is_checkout() && ( ! function_exists( 'is_order_received_page' ) || ! is_order_received_page() );
+?>
 <!-- ============================================================ -->
 <!-- HEADER                                                         -->
 <!-- ============================================================ -->
-<header id="masthead" class="site-header ast-primary-header" itemtype="https://schema.org/WPHeader" itemscope>
+<header id="masthead" class="site-header ast-primary-header<?php echo $cozy_minimal_checkout ? ' cozy-hdr--checkout' : ''; ?>" itemtype="https://schema.org/WPHeader" itemscope>
 
     <!-- ── Announcement bar ──────────────────────────────────── -->
     <div class="cozy-announcement-bar flex items-center justify-center gap-4 flex-wrap px-4 py-2">
@@ -53,9 +56,11 @@ window.cozyLoadGTM = function () {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="3" width="15" height="13" rx="1"/><path d="M16 8h4l3 5v3h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
             <?php echo wp_kses_post( cozy_shipping_announcement_html() ); // inc/shop-incentives.php ?>
         </span>
+        <?php if ( ! $cozy_minimal_checkout ) : ?>
         <button id="tea-oracle-btn" type="button" data-action="open-tea-oracle" class="inline-flex items-center gap-1 bg-white/30 hover:bg-white/60 text-cozy-coffee text-[11px] font-bold px-3 py-0.5 rounded-full border border-cozy-coffee/20 transition-all cursor-pointer hidden">
             ✨ Mensaje Cozy del Día 🫖
         </button>
+        <?php endif; ?>
     </div>
 
     <!-- ── Row 1: Logo · Search · Icons ───────────────────────── -->
@@ -80,6 +85,21 @@ window.cozyLoadGTM = function () {
                 </div>
             </a>
 
+            <?php if ( $cozy_minimal_checkout ) : ?>
+            <div class="cozy-checkout-hdr-actions ml-auto flex items-center gap-2.5 sm:gap-3 shrink-0">
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-cozy-coffee/80 bg-white/85 border border-cozy-sand px-3 py-1.5 rounded-full">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#88C4B5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    Pago 100% seguro
+                </span>
+                <?php if ( function_exists( 'wc_get_cart_url' ) ) : ?>
+                <a href="<?php echo esc_url( wc_get_cart_url() ); ?>"
+                   class="inline-flex items-center gap-1 text-xs font-bold text-cozy-coffee hover:text-cozy-mintDark px-3 sm:px-3.5 py-1.5 rounded-full border border-cozy-sand bg-white hover:bg-cozy-mintLight/40 transition-colors no-underline whitespace-nowrap">
+                    <span class="hidden sm:inline">&larr; Volver al carrito</span>
+                    <span class="sm:hidden">&larr; Carrito</span>
+                </a>
+                <?php endif; ?>
+            </div>
+            <?php else : ?>
             <!-- Search -->
             <div class="cozy-hdr-search-wrap relative flex-1 min-w-0">
                 <form role="search" method="get" action="<?php echo esc_url( home_url( '/' ) ); ?>" class="cozy-hdr-search"
@@ -108,13 +128,13 @@ window.cozyLoadGTM = function () {
                 $fav_count   = count( $fav_ids );
                 ?>
 
-                <!-- Desktop-only icons (hidden on mobile — appear inside sidebar) -->
-                <div class="cozy-hdr-actions-icons flex items-center gap-3">
-                    <a href="<?php echo esc_url( $account_url ); ?>" class="cozy-hdr-icon" aria-label="<?php esc_attr_e( 'Mi cuenta', 'woocommerce' ); ?>">
+                <!-- Action icons: Account, Favorites and Modo Cozy move into the mobile drawer; Cart stays visible in the top bar -->
+                <div class="cozy-hdr-actions-icons flex items-center gap-1 sm:gap-3">
+                    <a href="<?php echo esc_url( $account_url ); ?>" class="cozy-hdr-icon cozy-hdr-desktop-only" aria-label="<?php esc_attr_e( 'Mi cuenta', 'woocommerce' ); ?>">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                     </a>
 
-                    <button type="button" data-action="open-favorites" class="cozy-hdr-icon relative" aria-label="Mis favoritos">
+                    <button type="button" data-action="open-favorites" class="cozy-hdr-icon cozy-hdr-desktop-only relative" aria-label="Mis favoritos">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
                         <span id="fav-badge" class="<?php echo $fav_count > 0 ? '' : 'hidden '; ?>absolute -top-0.5 -right-0.5 bg-red-400 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">
                             <?php echo absint( $fav_count ); ?>
@@ -125,14 +145,14 @@ window.cozyLoadGTM = function () {
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                         <?php if ( class_exists( 'WooCommerce' ) && WC()->cart ) :
                             $count = WC()->cart->get_cart_contents_count(); ?>
-                        <span id="cart-badge" data-cart-value="<?php echo esc_attr( WC()->cart->get_cart_contents_total() ); ?>" class="<?php echo $count > 0 ? '' : 'hidden '; ?>absolute -top-0.5 -right-0.5 bg-cozy-mint text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">
+                        <span id="cart-badge" data-cart-value="<?php echo esc_attr( WC()->cart->get_cart_contents_total() ); ?>" class="<?php echo $count > 0 ? '' : 'hidden '; ?>absolute -top-0.5 -right-0.5 bg-cozy-mintInk text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">
                             <?php echo absint( $count ); ?>
                         </span>
                         <?php endif; ?>
                     </button>
 
                     <!-- FAR RIGHT TOGGLE SWITCH -->
-                    <div class="cozy-hdr-switch-wrap flex items-center gap-2 border-l border-cozy-sand/80 pl-3 ml-1">
+                    <div class="cozy-hdr-switch-wrap cozy-hdr-desktop-only flex items-center gap-2 border-l border-cozy-sand/80 pl-3 ml-1">
                         <span class="text-[11px] font-bold text-cozy-coffee uppercase tracking-wider hidden xl:inline">Modo Cozy</span>
                         <label class="relative inline-flex items-center cursor-pointer select-none" title="Activar Modo Cozy">
                             <input type="checkbox" id="cozy-ultra-checkbox" data-action="toggle-ultra-cozy" class="sr-only peer">
@@ -147,11 +167,13 @@ window.cozyLoadGTM = function () {
                 </button>
 
             </div>
+            <?php endif; ?>
         </div>
     </div>
 
 </header>
 
+<?php if ( ! $cozy_minimal_checkout ) : ?>
 <!-- ── Row 2: Category nav (desktop) / Sidebar drawer (mobile) ──
      Intentionally outside <header> so its z-index participates in the
      root stacking context, not masthead's (which would cap it at z-index 999).
@@ -180,10 +202,9 @@ window.cozyLoadGTM = function () {
             <button type="button" data-action="close-mobile-menu-open-cart" class="cozy-mobile-nav-action-btn" aria-label="<?php esc_attr_e( 'Carrito', 'woocommerce' ); ?>">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
                 <?php if ( class_exists( 'WooCommerce' ) && WC()->cart ) :
-                    $mob_cart_n = WC()->cart->get_cart_contents_count();
-                    if ( $mob_cart_n > 0 ) : ?>
-                <span class="cozy-mobile-action-badge"><?php echo absint( $mob_cart_n ); ?></span>
-                <?php endif; endif; ?>
+                    $mob_cart_n = WC()->cart->get_cart_contents_count(); ?>
+                <span id="cart-badge-mobile" class="<?php echo $mob_cart_n > 0 ? '' : 'hidden '; ?>cozy-mobile-action-badge"><?php echo absint( $mob_cart_n ); ?></span>
+                <?php endif; ?>
                 <span class="cozy-mobile-nav-action-label">Carrito</span>
             </button>
             <div class="cozy-mobile-nav-action-btn flex items-center justify-center cursor-pointer" title="Activar Modo Cozy">
@@ -511,18 +532,22 @@ window.cozyLoadGTM = function () {
         </button>
     </div>
 </div>
+<?php endif; ?>
 
 <?php
-$cozy_whatsapp = get_option( 'cozy_whatsapp_number', '' );
-if ( ! empty( $cozy_whatsapp ) ) :
+$cozy_whatsapp      = get_option( 'cozy_whatsapp_number', '' );
+$cozy_hide_whatsapp = $cozy_minimal_checkout
+    || ( function_exists( 'is_cart' ) && is_cart() )
+    || ( function_exists( 'cozy_request_path_has_segment' ) && cozy_request_path_has_segment( [ 'cart', 'carrito', 'checkout', 'finalizar-compra' ] ) );
+if ( ! empty( $cozy_whatsapp ) && ! $cozy_hide_whatsapp ) :
     $cozy_whatsapp_url = 'https://wa.me/' . esc_attr( preg_replace( '/[^0-9]/', '', $cozy_whatsapp ) ) . '?text=' . rawurlencode( 'Hola, me gustaría obtener más información.' );
     ?>
     <a href="<?php echo esc_url( $cozy_whatsapp_url ); ?>"
        target="_blank" rel="noopener noreferrer"
        aria-label="Contactar por WhatsApp"
-       class="fixed bottom-6 right-6 z-[999] w-14 h-14 rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-200 group"
+       class="cozy-whatsapp-float fixed bottom-4 right-4 md:bottom-6 md:right-6 z-[999] w-12 h-12 md:w-14 md:h-14 rounded-full shadow-lg hover:shadow-xl flex items-center justify-center transition-all duration-200 group"
        style="background-color:#25D366">
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="white" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="white" class="md:w-7 md:h-7" aria-hidden="true">
             <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/>
         </svg>
         <span class="absolute right-full mr-3 bg-cozy-coffee text-white text-xs font-semibold px-3 py-1.5 rounded-xl whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none shadow-md">

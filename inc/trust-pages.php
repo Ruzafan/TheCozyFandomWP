@@ -22,15 +22,19 @@ add_shortcode( 'cozy_shipping_rates', function() {
     }
     $reduced = function_exists( 'cozy_reduced_shipping' ) ? cozy_reduced_shipping() : null;
     $free    = cozy_get_free_shipping_threshold_html();
+    $base    = function_exists( 'cozy_standard_shipping_cost' ) && function_exists( 'cozy_price_short' )
+        ? cozy_price_short( cozy_standard_shipping_cost() )
+        : '5,99 €';
     if ( $reduced ) {
         return sprintf(
-            'El envío es <strong>gratis en pedidos de más de %1$s</strong>, cuesta <strong>%2$s en pedidos desde %3$s</strong> y 5,99 € en el resto.',
+            'El envío es <strong>gratis en pedidos de más de %1$s</strong>, cuesta <strong>%2$s en pedidos desde %3$s</strong> y %4$s en el resto.',
             $free,
             cozy_price_short( $reduced['cost'] ),
-            cozy_price_short( $reduced['min'] )
+            cozy_price_short( $reduced['min'] ),
+            $base
         );
     }
-    return sprintf( 'El envío es <strong>gratis en pedidos de más de %s</strong> y cuesta 5,99 € en el resto.', $free );
+    return sprintf( 'El envío es <strong>gratis en pedidos de más de %1$s</strong> y cuesta %2$s en el resto.', $free, $base );
 } );
 
 add_shortcode( 'cozy_contact_options', function() {

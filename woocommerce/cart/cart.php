@@ -16,7 +16,7 @@ do_action( 'woocommerce_before_cart' );
     <!-- Header -->
     <div class="mb-8 flex items-center justify-between flex-wrap gap-4">
         <div>
-            <span class="inline-flex items-center gap-1.5 bg-cozy-mintLight text-cozy-mint text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider border border-cozy-mint/20 mb-2">
+            <span class="inline-flex items-center gap-1.5 bg-cozy-mintLight text-cozy-mintInk text-xs font-bold px-3.5 py-1 rounded-full uppercase tracking-wider border border-cozy-mint/25 mb-2">
                 🛍️ Tu Cesta
             </span>
             <h1 class="font-serif text-2xl md:text-3xl font-bold text-cozy-coffee m-0">Carrito de compras</h1>

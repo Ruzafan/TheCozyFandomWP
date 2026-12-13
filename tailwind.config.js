@@ -24,6 +24,7 @@ module.exports = {
           coffee:   '#3A3128',
           mint:     '#88C4B5',
           mintDark: '#72b0a2',
+          mintInk:  '#3D7A6C',
           mintLight:'#EAF6F3',
           accent:   '#D4A373',
         }

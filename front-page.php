@@ -78,14 +78,14 @@ $cozy_cats = [
                  style="background:rgba(255,255,255,0.76); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);">
 
                 <h1 class="font-serif text-4xl md:text-5xl font-semibold leading-tight text-cozy-coffee m-0 p-0 border-0">
-                    Tu rincón friki <span class="italic text-cozy-mint font-normal block md:inline">más acogedor</span>
+                    Tu rincón friki <span class="italic text-cozy-mintInk font-normal block md:inline">más acogedor</span>
                 </h1>
                 <p class="text-sm md:text-base text-cozy-coffee/80 leading-relaxed mt-4 mb-6 max-w-sm">
                     Coleccionables bonitos, esenciales aesthetic y detalles con alma para un hogar relajado. Merchandising oficial seleccionado con un toque cálido y sofisticado.
                 </p>
 
                 <a href="<?php echo esc_url( $shop_url ); ?>"
-                class="inline-flex items-center bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee font-semibold px-7 py-3.5 rounded-2xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5">
+                class="inline-flex items-center gap-2 bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee font-semibold px-7 py-3.5 rounded-2xl shadow-md hover:shadow-lg transition-all transform hover:-translate-y-0.5">
                     Ver la Colección <?php echo cozy_icon( 'arrow-right', '12' ); ?>
                 </a>
             </div>
@@ -123,7 +123,7 @@ $cozy_cats = [
 
         <div class="flex flex-col md:flex-row md:items-end justify-between mb-12">
             <div>
-                <span class="text-xs font-bold text-cozy-mint uppercase tracking-widest block mb-2">Recién Llegados</span>
+                <span class="text-xs font-bold text-cozy-mintInk uppercase tracking-widest block mb-2">Recién Llegados</span>
                 <h2 class="font-serif text-3xl md:text-4xl font-bold text-cozy-coffee">Lo más nuevo en la boutique</h2>
                 <p class="text-sm text-cozy-coffee/70 mt-2">Los últimos tesoros en incorporarse a nuestra colección.</p>
             </div>
@@ -177,7 +177,7 @@ $cozy_cats = [
 <section id="categorias" class="py-16 px-6 md:px-12 max-w-7xl mx-auto rounded-[32px]">
 
     <div class="text-center max-w-2xl mx-auto mb-16">
-        <span class="text-xs font-bold text-cozy-mint uppercase tracking-widest block mb-2">Universos Favoritos</span>
+        <span class="text-xs font-bold text-cozy-mintInk uppercase tracking-widest block mb-2">Universos Favoritos</span>
         <h2 class="font-serif text-3xl md:text-4xl font-bold text-cozy-coffee">Elige tu fandom</h2>
         <p class="text-sm text-cozy-coffee/70 mt-3">Sumérgete en el universo que más te llama. Colecciones pensadas para los fans de verdad.</p>
     </div>

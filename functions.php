@@ -15,6 +15,7 @@ require_once get_stylesheet_directory() . '/inc/review-requests.php';
 require_once get_stylesheet_directory() . '/inc/cache-warmer.php';
 require_once get_stylesheet_directory() . '/inc/ga4-item-export.php';
 require_once get_stylesheet_directory() . '/inc/agent-ready.php';
+require_once get_stylesheet_directory() . '/inc/apple-pay-domain.php';
 
 /* ------------------------------------------------------------------ */
 /*  RESOURCE PRELOADS (Critical Fonts & LCP Hero Banner)              */
@@ -56,22 +57,28 @@ add_action( 'wp_head', function() {
         window.dataLayer = window.dataLayer || [];
         function gtag(){ dataLayer.push(arguments); }
 
-        /* Google Consent Mode v2 (basic mode). The default state is pushed
-           before GTM/gtag.js can load, so both read it. The banner only asks
-           for analytics cookies, so ad_* stay denied until it also covers
-           advertising. */
+        /* Google Consent Mode v2 (default denied until the visitor chooses).
+           Pushed before GTM/gtag.js load so both read it immediately. */
         gtag('consent', 'default', {
             ad_storage: 'denied',
             ad_user_data: 'denied',
             ad_personalization: 'denied',
-            analytics_storage: 'denied'
+            analytics_storage: 'denied',
+            wait_for_update: 500
         });
+
+        window.cozyParseConsent = function (raw) {
+            if ( 'all' === raw )       return { analytics: true,  marketing: true  };
+            if ( 'analytics' === raw || 'granted' === raw ) return { analytics: true, marketing: false };
+            if ( 'marketing' === raw ) return { analytics: false, marketing: true  };
+            if ( 'denied' === raw )    return { analytics: false, marketing: false };
+            return null;
+        };
 
         window.cozyGaLoaded = false;
         window.cozyLoadGA = function () {
             if ( window.cozyGaLoaded ) return;
             window.cozyGaLoaded = true;
-            gtag('consent', 'update', { analytics_storage: 'granted' });
             /* js/config are queued here, before any event the page pushes
                afterwards — gtag.js drops events that precede their config. */
             gtag('js', new Date());
@@ -82,16 +89,46 @@ add_action( 'wp_head', function() {
             document.head.appendChild(s);
         };
 
-        /* The consent cookie is read client-side (the page may come from
-           LiteSpeed's full-page cache, so a PHP $_COOKIE check would reflect
-           whoever generated that cache entry). Doing it here in <head>, not on
-           DOMContentLoaded, means returning visitors who already accepted get
-           config queued before the server-rendered footer events
-           (view_item, view_item_list, view_cart, purchase). */
-        if ( /(?:^|;\s*)cozy_consent=granted(?:;|$)/.test( document.cookie ) ) {
-            window.cozyLoadGA();
-            if ( typeof window.cozyLoadGTM === 'function' ) window.cozyLoadGTM();
-        }
+        window.cozyLastConsentKey = null;
+        window.cozyApplyConsent = function (prefs) {
+            if ( ! prefs ) return;
+            var a = prefs.analytics ? 'granted' : 'denied';
+            var m = prefs.marketing ? 'granted' : 'denied';
+            var key = a + '|' + m;
+            if ( window.cozyLastConsentKey !== key ) {
+                window.cozyLastConsentKey = key;
+                gtag('consent', 'update', {
+                    analytics_storage: a,
+                    ad_storage: m,
+                    ad_user_data: m,
+                    ad_personalization: m
+                });
+            }
+            /* Bridge to WP Consent API (used by Google for WooCommerce / ad plugins) */
+            if ( typeof window.wp_set_consent === 'function' ) {
+                try {
+                    window.wp_set_consent('statistics', prefs.analytics ? 'allow' : 'deny');
+                    window.wp_set_consent('marketing', prefs.marketing ? 'allow' : 'deny');
+                } catch (e) {}
+            }
+            if ( prefs.analytics ) {
+                window.cozyLoadGA();
+            }
+            if ( ( prefs.analytics || prefs.marketing ) && typeof window.cozyLoadGTM === 'function' ) {
+                window.cozyLoadGTM();
+            }
+        };
+
+        /* Read the visitor's real cookie client-side (LiteSpeed full-page cache safe).
+           Legacy "granted" stays analytics-only so prior choices aren't escalated. */
+        (function () {
+            var match = document.cookie.match(/(?:^|;\s*)cozy_consent=([^;]+)/);
+            var raw   = match ? decodeURIComponent(match[1]) : '';
+            var prefs = window.cozyParseConsent(raw);
+            if ( prefs ) {
+                window.cozyApplyConsent(prefs);
+            }
+        })();
     </script>
     <?php
 }, 1 );
@@ -103,8 +140,7 @@ add_action( 'wp_head', function() {
    visitor and safe to serve from LiteSpeed's full-page cache. cozyInitConsent()
    in cozy-main.js reads the real cozy_consent cookie client-side on
    DOMContentLoaded and un-hides it only for visitors who haven't decided yet.
-   "Aceptar"/"Rechazar" are wired via the data-action dispatcher in
-   cozy-main.js, consistent with the rest of the site's CSP-safe pattern. */
+   Buttons are wired via the data-action dispatcher in cozy-main.js (CSP-safe). */
 add_action( 'wp_footer', function() {
     if ( is_admin() ) return;
     ?>
@@ -113,20 +149,42 @@ add_action( 'wp_footer', function() {
        `display:none` inline style can't win against `.flex{display:flex!important}`.
        Only an inline `!important` outranks that. */ ?>
     <div id="cozy-consent-banner" style="display:none !important"
-         class="fixed inset-x-0 bottom-0 z-[3000] bg-cozy-coffee text-white/90 px-6 py-5 md:py-4 flex flex-col md:flex-row md:items-center gap-4 md:gap-6 shadow-2xl"
+         class="fixed inset-x-0 bottom-0 z-[3000] bg-cozy-coffee text-white/90 px-4 sm:px-6 py-3.5 flex flex-col gap-3 shadow-2xl"
          role="dialog" aria-label="Aviso de cookies">
-        <p class="text-xs md:text-[13px] leading-relaxed m-0 flex-1">
-            Usamos cookies analíticas para entender cómo usas la tienda y mejorarla. No se activan hasta que las aceptas.
-            <a href="<?php echo esc_url( cozy_fandom_legal_link( 'politica-de-cookies' ) ); ?>" class="underline hover:text-cozy-mint">Más información</a>.
-        </p>
-        <div class="flex items-center gap-3 shrink-0">
-            <button type="button" data-action="consent-reject"
-                    class="border border-white/30 hover:border-white/60 text-white/80 hover:text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors">
-                Rechazar
-            </button>
-            <button type="button" data-action="consent-accept"
-                    class="bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee text-xs font-bold px-5 py-2.5 rounded-xl transition-colors">
-                Aceptar
+        <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-6">
+            <p class="text-xs md:text-[13px] leading-relaxed m-0 flex-1">
+                Usamos cookies analíticas y de marketing para mejorar la tienda y medir nuestras campañas. No se activan hasta que eliges.
+                <a href="<?php echo esc_url( cozy_fandom_legal_link( 'politica-de-cookies' ) ); ?>" class="underline hover:text-cozy-mint">Más información</a>.
+            </p>
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3 shrink-0">
+                <button type="button" data-action="consent-toggle-prefs" aria-expanded="false" aria-controls="cozy-consent-prefs"
+                        class="border border-white/25 hover:border-white/55 text-white/80 hover:text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl transition-colors cursor-pointer bg-transparent">
+                    Configurar
+                </button>
+                <button type="button" data-action="consent-reject"
+                        class="border border-white/30 hover:border-white/60 text-white/85 hover:text-white text-xs font-bold px-4 py-2.5 rounded-xl transition-colors cursor-pointer bg-transparent">
+                    Rechazar
+                </button>
+                <button type="button" data-action="consent-accept"
+                        class="bg-cozy-mint hover:bg-cozy-mintDark text-cozy-coffee text-xs font-bold px-5 py-2.5 rounded-xl transition-colors border-0 cursor-pointer">
+                    Aceptar todas
+                </button>
+            </div>
+        </div>
+        <div id="cozy-consent-prefs" class="hidden border-t border-white/15 pt-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-col sm:flex-row gap-3 sm:gap-6 text-xs">
+                <label class="inline-flex items-start gap-2 cursor-pointer m-0">
+                    <input type="checkbox" id="cozy-consent-analytics" class="mt-0.5 accent-[#88C4B5]">
+                    <span><strong class="text-white">Analíticas</strong> <span class="text-white/70">(medir visitas y mejorar la tienda)</span></span>
+                </label>
+                <label class="inline-flex items-start gap-2 cursor-pointer m-0">
+                    <input type="checkbox" id="cozy-consent-marketing" class="mt-0.5 accent-[#88C4B5]">
+                    <span><strong class="text-white">Marketing</strong> <span class="text-white/70">(medición de campañas y anuncios)</span></span>
+                </label>
+            </div>
+            <button type="button" data-action="consent-save"
+                    class="self-start sm:self-auto bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-4 py-2 rounded-xl border border-white/25 transition-colors cursor-pointer shrink-0">
+                Guardar preferencias
             </button>
         </div>
     </div>
@@ -907,17 +965,23 @@ function cozy_fandom_enqueue_scripts() {
 }
 add_action( 'wp_enqueue_scripts', 'cozy_fandom_enqueue_scripts', 20 );
 
-// Defer cozy-main.js to avoid render-blocking
-add_filter( 'script_loader_tag', function( $tag, $handle ) {
-    if ( 'cozy-main' === $handle && false === strpos( $tag, 'defer' ) ) {
+// Defer custom JS and Astra frontend JS so #ast-scroll-top in footer is in the DOM before execution.
+// Also protect Packlink PRO checkout scripts from LiteSpeed JS Delay so its window.onload init always runs.
+add_filter( 'script_loader_tag', function( $tag, $handle, $src ) {
+    if ( in_array( $handle, [ 'cozy-main', 'astra-theme-js' ], true ) && false === strpos( $tag, 'defer' ) ) {
         return str_replace( '<script ', '<script defer ', $tag );
     }
+    if ( function_exists( 'is_checkout' ) && is_checkout() && is_string( $src ) && false !== strpos( $src, 'packlink-pro-shipping' ) ) {
+        if ( false === strpos( $tag, 'data-no-optimize' ) ) {
+            $tag = str_replace( '<script ', '<script data-no-optimize="1" data-no-defer="1" ', $tag );
+        }
+    }
     return $tag;
-}, 10, 2 );
+}, 10, 3 );
 
-// Disable cart fragments on catalog/content pages to eliminate slow AJAX polling
+// Disable cart fragments outside classic cart (blocks checkout uses Store API)
 add_action( 'wp_enqueue_scripts', function() {
-    if ( ! is_cart() && ! is_checkout() ) {
+    if ( ! is_cart() ) {
         wp_dequeue_script( 'wc-cart-fragments' );
     }
 }, 99 );
@@ -925,19 +989,21 @@ add_action( 'wp_enqueue_scripts', function() {
 /* Render-blocking CSS we don't need:
    - Astra's Google Fonts stylesheet: the same families are self-hosted in
      main.min.css, so it only adds two third-party connections before first paint.
-   - PhotoSwipe + Customer Reviews assets on the home: nothing there opens a
-     lightbox or shows a review widget; CusRev only prints its hidden .pswp shell. */
+   - PhotoSwipe + Customer Reviews assets on home, cart, and checkout: none of
+     them open a product gallery lightbox or render review widgets. */
 add_action( 'wp_enqueue_scripts', function() {
     wp_dequeue_style( 'astra-google-fonts' );
 
-    if ( is_front_page() ) {
+    if ( is_front_page() || is_cart() || is_checkout() ) {
         foreach ( [ 'photoswipe', 'photoswipe-default-skin', 'cr-frontend-css' ] as $handle ) {
             wp_dequeue_style( $handle );
         }
         foreach ( [ 'wc-photoswipe', 'wc-photoswipe-ui-default', 'cr-frontend-js', 'cr-colcade' ] as $handle ) {
             wp_dequeue_script( $handle );
         }
-        wp_add_inline_style( 'cozy-main-style', '.pswp{display:none!important}' );
+        if ( is_front_page() ) {
+            wp_add_inline_style( 'cozy-main-style', '.pswp{display:none!important}' );
+        }
     }
 }, 100 );
 
@@ -1591,8 +1657,14 @@ add_filter( 'woocommerce_add_to_cart_fragments', function ( $fragments ) {
     $count = WC()->cart->get_cart_contents_count();
 
     $fragments['#cart-badge'] = sprintf(
-        '<span id="cart-badge" data-cart-value="%s" class="%sabsolute -top-0.5 -right-0.5 bg-cozy-mint text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">%d</span>',
+        '<span id="cart-badge" data-cart-value="%s" class="%sabsolute -top-0.5 -right-0.5 bg-cozy-mintInk text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">%d</span>',
         esc_attr( WC()->cart->get_cart_contents_total() ),
+        $count > 0 ? '' : 'hidden ',
+        $count
+    );
+
+    $fragments['#cart-badge-mobile'] = sprintf(
+        '<span id="cart-badge-mobile" class="%scozy-mobile-action-badge">%d</span>',
         $count > 0 ? '' : 'hidden ',
         $count
     );
@@ -1654,8 +1726,13 @@ function cozy_ajax_add_to_cart() {
 
             $fragments = [
                 '#cart-badge' => sprintf(
-                    '<span id="cart-badge" data-cart-value="%s" class="%sabsolute -top-0.5 -right-0.5 bg-cozy-mint text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">%d</span>',
+                    '<span id="cart-badge" data-cart-value="%s" class="%sabsolute -top-0.5 -right-0.5 bg-cozy-mintInk text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow-sm">%d</span>',
                     esc_attr( WC()->cart->get_cart_contents_total() ),
+                    $count > 0 ? '' : 'hidden ',
+                    $count
+                ),
+                '#cart-badge-mobile' => sprintf(
+                    '<span id="cart-badge-mobile" class="%scozy-mobile-action-badge">%d</span>',
                     $count > 0 ? '' : 'hidden ',
                     $count
                 ),
@@ -2753,10 +2830,60 @@ function cozy_hide_newsletter_formatted_meta_in_emails( $formatted_meta, $order 
 }
 
 /* ------------------------------------------------------------------ */
+/*  RELATED PRODUCTS (in-stock only), SCHEMA & SPANISH TITLES         */
+/* ------------------------------------------------------------------ */
+// Exclude out-of-stock products from single-product "Productos relacionados"
+add_filter( 'woocommerce_related_products', function ( $related_posts ) {
+    if ( empty( $related_posts ) || ! is_array( $related_posts ) ) {
+        return $related_posts;
+    }
+    return array_values( array_filter( $related_posts, function ( $pid ) {
+        $p = wc_get_product( $pid );
+        return $p && $p->is_in_stock() && $p->is_visible();
+    } ) );
+}, 20 );
+
+// Avoid duplicate BreadcrumbList JSON-LD when Yoast SEO already outputs one
+add_filter( 'woocommerce_structured_data_breadcrumblist', function ( $markup ) {
+    if ( defined( 'WPSEO_VERSION' ) ) {
+        return [];
+    }
+    return $markup;
+}, 20 );
+
+// Replace Yoast's default English "Home" breadcrumb label with "Inicio"
+add_filter( 'wpseo_breadcrumb_links', function ( $links ) {
+    if ( ! empty( $links[0]['text'] ) && 'home' === strtolower( trim( (string) $links[0]['text'] ) ) ) {
+        $links[0]['text'] = 'Inicio';
+    }
+    return $links;
+}, 20 );
+
+// Translate Yoast's default English search title ("You searched for …")
+add_filter( 'wpseo_title', function ( $title ) {
+    if ( is_search() && is_string( $title ) && false !== stripos( $title, 'You searched for' ) ) {
+        $query = trim( (string) get_search_query() );
+        if ( '' !== $query ) {
+            return sprintf( 'Resultados de búsqueda: %s - %s', $query, get_bloginfo( 'name' ) );
+        }
+    }
+    return $title;
+}, 20 );
+
+// Ensure the WooCommerce Checkout Block always has a semantic H1 heading (excluding Order Received)
+add_filter( 'render_block_woocommerce/checkout', function ( $content ) {
+    if ( ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) || false !== stripos( $content, '<h1' ) ) {
+        return $content;
+    }
+    $heading = '<h1 class="cozy-checkout-heading font-serif text-2xl md:text-3xl font-bold text-cozy-coffee m-0 mb-5">Finalizar compra</h1>';
+    return $heading . $content;
+}, 5 );
+
+/* ------------------------------------------------------------------ */
 /*  NEWSLETTER POPUP MODAL (First-time visit only)                    */
 /* ------------------------------------------------------------------ */
 add_action( 'wp_footer', function() {
-    if ( is_admin() || get_option( 'cozy_coming_soon_mode' ) ) {
+    if ( is_admin() || get_option( 'cozy_coming_soon_mode' ) || ( function_exists( 'is_checkout' ) && is_checkout() ) || ( function_exists( 'is_cart' ) && is_cart() ) ) {
         return;
     }
     ?>

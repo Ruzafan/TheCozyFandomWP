@@ -50,9 +50,48 @@ add_filter( 'woocommerce_get_settings_shipping', function( $settings, $section )
         'default'           => '2.99',
         'custom_attributes' => [ 'step' => '0.01', 'min' => '0' ],
     ];
+    $settings[] = [
+        'title'             => 'Precio del envío estándar (€)',
+        'desc'              => 'Tarifa base mostrada en fichas de producto y FAQ para pedidos por debajo del envío reducido/gratuito.',
+        'id'                => 'cozy_standard_shipping_cost',
+        'type'              => 'number',
+        'default'           => '5.99',
+        'custom_attributes' => [ 'step' => '0.01', 'min' => '0' ],
+    ];
     $settings[] = [ 'type' => 'sectionend', 'id' => 'cozy_reduced_shipping_section' ];
     return $settings;
 }, 10, 2 );
+
+/* Base shipping rate shown transparently alongside the reduced/free tiers. */
+function cozy_standard_shipping_cost() {
+    $cost = (float) get_option( 'cozy_standard_shipping_cost', 5.99 );
+    if ( $cost <= 0 ) {
+        $cost = 5.99;
+    }
+    return (float) apply_filters( 'cozy_standard_shipping_cost', $cost );
+}
+
+/* True for blind boxes / surprise figures so cards and PDPs state clearly
+   that the price is for 1 random unit and returns require an unopened box. */
+function cozy_is_blind_box_product( $product ) {
+    if ( ! $product instanceof WC_Product ) {
+        return false;
+    }
+    if ( has_term( 'figuras-sorpresa', 'product_cat', $product->get_id() ) ) {
+        return true;
+    }
+    $name = mb_strtolower( $product->get_name() );
+    return false !== strpos( $name, 'blind box' ) || false !== strpos( $name, 'sorpresa' );
+}
+
+/* True when the product belongs to an official licence (product_brand term). */
+function cozy_has_official_licence( $product ) {
+    if ( ! $product instanceof WC_Product ) {
+        return false;
+    }
+    $brands = wp_get_post_terms( $product->get_id(), 'product_brand', [ 'fields' => 'ids' ] );
+    return ! is_wp_error( $brands ) && ! empty( $brands );
+}
 
 /* [ 'min' => 30.0, 'cost' => 2.99 ] when the tier is switched on and sits
    below the free-shipping threshold, otherwise null. */
@@ -117,28 +156,42 @@ add_action( 'woocommerce_single_product_summary', function() {
     if ( ! $product instanceof WC_Product ) {
         return;
     }
-    $reduced = cozy_reduced_shipping();
-    $row     = 'flex items-start gap-2.5 m-0';
+    $reduced      = cozy_reduced_shipping();
+    $base_cost    = cozy_standard_shipping_cost();
+    $is_licensed  = cozy_has_official_licence( $product );
+    $is_blind_box = cozy_is_blind_box_product( $product );
+    $row          = 'flex items-start gap-2.5 m-0';
     ?>
     <div class="cozy-product-assurance bg-white border border-cozy-sand rounded-2xl px-4 py-3.5 text-xs text-cozy-coffee/80 space-y-2.5">
         <p class="<?php echo esc_attr( $row ); ?>">
-            <span class="shrink-0 text-cozy-mint"><?php echo cozy_icon( 'check', '14' ); ?></span>
+            <span class="shrink-0 text-cozy-mintInk"><?php echo cozy_icon( 'check', '14' ); ?></span>
+            <?php if ( $is_licensed ) : ?>
             <span><strong class="text-cozy-coffee">Producto original</strong> con licencia oficial</span>
+            <?php else : ?>
+            <span><strong class="text-cozy-coffee">Selección original</strong> revisada y empaquetada a mano</span>
+            <?php endif; ?>
         </p>
+        <?php if ( $is_blind_box ) : ?>
+        <p class="<?php echo esc_attr( $row ); ?>">
+            <span class="shrink-0 text-cozy-mintInk"><?php echo cozy_icon( 'gift', '14' ); ?></span>
+            <span><strong class="text-cozy-coffee">1 unidad aleatoria</strong> (caja sorpresa cerrada) · Devolución solo precintada</span>
+        </p>
+        <?php endif; ?>
         <?php if ( $product->is_in_stock() ) : ?>
         <p class="<?php echo esc_attr( $row ); ?>">
-            <span class="shrink-0 text-cozy-mint"><?php echo cozy_icon( 'truck', '14' ); ?></span>
+            <span class="shrink-0 text-cozy-mintInk"><?php echo cozy_icon( 'truck', '14' ); ?></span>
             <span data-cozy-delivery data-min-days="3" data-max-days="5">Recíbelo en <strong class="text-cozy-coffee">3-5 días laborables</strong> (España peninsular)</span>
         </p>
         <?php cozy_delivery_dates_script(); ?>
         <?php endif; ?>
         <p class="<?php echo esc_attr( $row ); ?>">
-            <span class="shrink-0 text-cozy-mint"><?php echo cozy_icon( 'box', '14' ); ?></span>
+            <span class="shrink-0 text-cozy-mintInk"><?php echo cozy_icon( 'box', '14' ); ?></span>
             <span>
-                <strong class="text-cozy-coffee">Envío gratis</strong> desde <?php echo wp_kses_post( cozy_get_free_shipping_threshold_html() ); ?>
+                Envío estándar <strong class="text-cozy-coffee"><?php echo wp_kses_post( cozy_price_short( $base_cost ) ); ?></strong>
                 <?php if ( $reduced ) : ?>
-                y solo <strong class="text-cozy-coffee"><?php echo wp_kses_post( cozy_price_short( $reduced['cost'] ) ); ?></strong> desde <?php echo wp_kses_post( cozy_price_short( $reduced['min'] ) ); ?>
+                · solo <strong class="text-cozy-coffee"><?php echo wp_kses_post( cozy_price_short( $reduced['cost'] ) ); ?></strong> desde <?php echo wp_kses_post( cozy_price_short( $reduced['min'] ) ); ?>
                 <?php endif; ?>
+                · <strong class="text-cozy-coffee">gratis</strong> desde <?php echo wp_kses_post( cozy_get_free_shipping_threshold_html() ); ?>
             </span>
         </p>
     </div>

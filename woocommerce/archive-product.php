@@ -49,9 +49,6 @@ if ( ! $_cozy_has_filters ) {
     }
 }
 $_cozy_clear_url = get_permalink( wc_get_page_id( 'shop' ) );
-
-// Plain shop root with nothing filtered/sorted/searched yet -> show the category picker instead of products.
-$cozy_show_category_grid = is_shop() && ! is_search() && ! $_cozy_has_filters && empty( $_GET['orderby'] ); // phpcs:ignore WordPress.Security.NonceVerification
 ?>
 
 <div class="cozy-shop-layout px-3 py-4 sm:p-6 md:p-8">
@@ -73,33 +70,7 @@ $cozy_show_category_grid = is_shop() && ! is_search() && ! $_cozy_has_filters &&
         </div>
     </header>
 
-<?php if ( $cozy_show_category_grid ) : ?>
-
-    <!-- ==================================================== -->
-    <!-- CATEGORY PICKER (shop root, nothing filtered yet)     -->
-    <!-- ==================================================== -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-[15px] gap-y-[15px]">
-        <?php foreach ( $categories as $cozy_cat ) :
-            $cozy_cat_thumb_id = get_term_meta( $cozy_cat->term_id, 'thumbnail_id', true );
-            $cozy_cat_image    = $cozy_cat_thumb_id ? wp_get_attachment_image_url( $cozy_cat_thumb_id, 'large' ) : wc_placeholder_img_src( 'large' );
-        ?>
-        <a href="<?php echo esc_url( get_term_link( $cozy_cat ) ); ?>"
-           class="cozy-cat-picker-card group block bg-white rounded-[24px] overflow-hidden border border-cozy-sand shadow-sm hover:shadow-lg hover:-translate-y-0.5 transition-all duration-300 no-underline">
-            <div class="bg-cozy-cream overflow-hidden">
-                <img src="<?php echo esc_url( $cozy_cat_image ); ?>" alt="<?php echo esc_attr( $cozy_cat->name ); ?>"
-                     class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy">
-            </div>
-            <div class="p-4 sm:p-5 text-center">
-                <h2 class="text-lg font-bold text-cozy-coffee m-0 mb-1"><?php echo esc_html( $cozy_cat->name ); ?></h2>
-                <span class="text-xs text-cozy-coffee/50"><?php echo absint( $cozy_cat->count ); ?> producto<?php echo $cozy_cat->count !== 1 ? 's' : ''; ?></span>
-            </div>
-        </a>
-        <?php endforeach; ?>
-    </div>
-
-<?php else : ?>
-
-    <div class="cozy-sort-bar flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <div class="cozy-sort-bar flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div class="flex items-center gap-3">
             <?php woocommerce_result_count(); ?>
             <?php if ( $_cozy_has_filters ) : ?>
@@ -120,10 +91,22 @@ $cozy_show_category_grid = is_shop() && ! is_search() && ! $_cozy_has_filters &&
     </div>
 
     <?php
-    // Subcategory pills — shown while browsing a category or one of its subcategories.
-    // Always list the siblings at that level (get_term_link navigates directly,
-    // so this keeps working no matter which level you land on, e.g. via the header menu).
-    if ( $current_cat ) :
+    // Category pills: top-level categories on the shop root, or sibling subcategories inside a category.
+    if ( is_shop() && ! is_search() && ! is_wp_error( $categories ) && ! empty( $categories ) ) : ?>
+        <nav class="flex flex-wrap gap-2 mb-8" aria-label="Categorías de productos">
+            <a href="<?php echo esc_url( $_cozy_clear_url ); ?>"
+               class="inline-flex items-center rounded-full border px-4 py-1.5 text-xs font-bold no-underline transition-colors <?php echo ! $_cozy_has_filters ? 'bg-cozy-coffee border-cozy-coffee text-white' : 'bg-white border-cozy-sand text-cozy-coffee hover:bg-cozy-mintLight hover:border-cozy-mint'; ?>">
+                Todo el catálogo
+            </a>
+            <?php foreach ( $categories as $cozy_cat ) : ?>
+            <a href="<?php echo esc_url( get_term_link( $cozy_cat ) ); ?>"
+               class="inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-bold no-underline transition-colors bg-white border-cozy-sand text-cozy-coffee hover:bg-cozy-mintLight hover:border-cozy-mint">
+                <span><?php echo esc_html( $cozy_cat->name ); ?></span>
+                <span class="text-[11px] font-medium text-cozy-coffee/50">(<?php echo absint( $cozy_cat->count ); ?>)</span>
+            </a>
+            <?php endforeach; ?>
+        </nav>
+    <?php elseif ( $current_cat ) :
         $cozy_pills_parent_id = $current_cat->parent ? $current_cat->parent : $current_cat->term_id;
         $sub_cats = get_terms( [
             'taxonomy'   => 'product_cat',
@@ -138,7 +121,7 @@ $cozy_show_category_grid = is_shop() && ! is_search() && ! $_cozy_has_filters &&
                     $is_active = $scat->term_id === $current_cat->term_id;
                 ?>
                 <a href="<?php echo esc_url( get_term_link( $scat ) ); ?>"
-                   class="inline-flex items-center rounded-full border px-4 py-1.5 text-xs font-bold no-underline transition-colors <?php echo $is_active ? 'bg-cozy-mint border-cozy-mint text-white' : 'bg-white border-cozy-sand text-cozy-coffee hover:bg-cozy-mintLight hover:border-cozy-mint'; ?>">
+                   class="inline-flex items-center rounded-full border px-4 py-1.5 text-xs font-bold no-underline transition-colors <?php echo $is_active ? 'bg-cozy-coffee border-cozy-coffee text-white' : 'bg-white border-cozy-sand text-cozy-coffee hover:bg-cozy-mintLight hover:border-cozy-mint'; ?>">
                     <?php echo esc_html( $scat->name ); ?>
                 </a>
                 <?php endforeach; ?>
@@ -268,8 +251,6 @@ $cozy_show_category_grid = is_shop() && ! is_search() && ! $_cozy_has_filters &&
     </div>
 
     <?php cozy_render_landing_content(); // licence/category SEO copy + FAQ (inc/licence-landings.php) ?>
-
-<?php endif; ?>
 
 </div>
 <?php wc_reset_loop(); ?>

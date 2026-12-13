@@ -68,6 +68,14 @@ function cozy_render_landing_content() {
     if ( '' === trim( $content ) ) {
         return;
     }
+    // Keep already-seeded landing FAQs aligned with the active tiered shipping rates.
+    if ( shortcode_exists( 'cozy_shipping_rates' ) ) {
+        $stale_shipping = 'El envío es gratis en pedidos de más de 60 € y cuesta 5,99 € en el resto.';
+        if ( false !== strpos( $content, $stale_shipping ) ) {
+            $content = str_replace( $stale_shipping, '[cozy_shipping_rates]', $content );
+        }
+        $content = do_shortcode( $content );
+    }
     ?>
     <section class="cozy-landing-content cozy-post-content max-w-3xl mt-12 pt-10 border-t border-cozy-sand">
         <?php echo wp_kses_post( wpautop( $content ) ); ?>
@@ -218,7 +226,7 @@ function cozy_landing_resolve_links( $html ) {
 }
 
 function cozy_landing_seed_data() {
-    $shipping_faq = '<details><summary>¿Cuánto tarda el envío?</summary><p>Enviamos a España peninsular en 3-5 días laborables. El envío es gratis en pedidos de más de 60 € y cuesta 5,99 € en el resto.</p></details>';
+    $shipping_faq = '<details><summary>¿Cuánto tarda el envío?</summary><p>Enviamos a España peninsular en 3-5 días laborables. [cozy_shipping_rates]</p></details>';
 
     return [
         'snoopy' => [

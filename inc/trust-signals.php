@@ -34,6 +34,10 @@ function cozy_enabled_payment_method_names() {
 
     foreach ( WC()->payment_gateways()->payment_gateways() as $gateway ) {
         if ( 'yes' !== $gateway->enabled ) continue;
+        // Skip Amazon Pay unless Stripe live Express Checkout actually renders it on the store.
+        if ( 'woocommerce_payments_amazon_pay' === $gateway->id && ! apply_filters( 'cozy_show_amazon_pay_trust_label', false ) ) {
+            continue;
+        }
         $title = trim( wp_strip_all_tags( (string) $gateway->get_title() ) );
         if ( '' !== $title ) $names[] = $title;
     }
@@ -95,7 +99,7 @@ add_action( 'woocommerce_review_order_after_submit', function () {
 add_filter( 'render_block_woocommerce/checkout', function ( $content ) {
     ob_start();
     ?>
-    <div id="cozy-checkout-reassurance" class="max-w-xl"><?php echo cozy_checkout_reassurance(); // phpcs:ignore -- escaped inside ?></div>
+    <div id="cozy-checkout-reassurance" class="w-full max-w-[784px]"><?php echo cozy_checkout_reassurance(); // phpcs:ignore -- escaped inside ?></div>
     <?php
     return $content . ob_get_clean();
 } );

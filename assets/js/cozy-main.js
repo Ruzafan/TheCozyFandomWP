@@ -5,9 +5,12 @@
 
 /* ---------- CART DRAWER ---------- */
 window.openCart = function (e) {
+    var drawer  = document.getElementById('cart-drawer');
+    var overlay = document.getElementById('cart-overlay');
+    if (!drawer) return;
     if (e) e.preventDefault();
-    document.getElementById('cart-drawer').classList.remove('translate-x-full');
-    document.getElementById('cart-overlay').classList.remove('hidden');
+    drawer.classList.remove('translate-x-full');
+    if (overlay) overlay.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
 
     var badge = document.getElementById('cart-badge');
@@ -25,8 +28,10 @@ window.openCart = function (e) {
     }
 };
 window.closeCart = function () {
-    document.getElementById('cart-drawer').classList.add('translate-x-full');
-    document.getElementById('cart-overlay').classList.add('hidden');
+    var drawer  = document.getElementById('cart-drawer');
+    var overlay = document.getElementById('cart-overlay');
+    if (drawer)  drawer.classList.add('translate-x-full');
+    if (overlay) overlay.classList.add('hidden');
     document.body.style.overflow = '';
 };
 
@@ -80,45 +85,114 @@ function cozyGetCookie(name) {
    LiteSpeed's full-page cache can't freeze a stale consent state into it.
    Visibility and GA/GTM loading are decided here, client-side, from the
    visitor's actual cookie on every page view. */
-function cozyInitConsent() {
-    var consent = cozyGetCookie('cozy_consent');
-    if ('granted' === consent) {
-        if (typeof window.cozyLoadGA === 'function') window.cozyLoadGA();
-        if (typeof window.cozyLoadGTM === 'function') window.cozyLoadGTM();
+function cozySyncConsentOffset(show) {
+    var banner = document.getElementById('cozy-consent-banner');
+    if (!show || !banner) {
+        document.body.classList.remove('cozy-consent-visible');
+        document.documentElement.style.removeProperty('--cozy-consent-h');
         return;
     }
-    if ('denied' === consent) return;
+    document.body.classList.add('cozy-consent-visible');
+    var h = banner.offsetHeight || 76;
+    document.documentElement.style.setProperty('--cozy-consent-h', h + 'px');
+}
+window.addEventListener('resize', function () {
+    if (document.body && document.body.classList.contains('cozy-consent-visible')) {
+        cozySyncConsentOffset(true);
+    }
+}, { passive: true });
+function cozyEncodeConsent(prefs) {
+    if (prefs.analytics && prefs.marketing) return 'all';
+    if (prefs.analytics) return 'analytics';
+    if (prefs.marketing) return 'marketing';
+    return 'denied';
+}
+function cozyHideConsentBanner() {
     var banner = document.getElementById('cozy-consent-banner');
-    if (banner) banner.style.display = '';
+    if (banner) {
+        banner.style.setProperty('display', 'none', 'important');
+    }
+    cozySyncConsentOffset(false);
+}
+function cozyShowConsentBanner(openPrefs) {
+    var banner = document.getElementById('cozy-consent-banner');
+    if (!banner) return;
+    banner.style.removeProperty('display');
+    var prefsPanel = document.getElementById('cozy-consent-prefs');
+    var toggleBtn = banner.querySelector('[data-action="consent-toggle-prefs"]');
+    if (prefsPanel) {
+        prefsPanel.classList.toggle('hidden', !openPrefs);
+    }
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', openPrefs ? 'true' : 'false');
+    }
+    var current = typeof window.cozyParseConsent === 'function'
+        ? window.cozyParseConsent(cozyGetCookie('cozy_consent'))
+        : null;
+    var cbAnalytics = document.getElementById('cozy-consent-analytics');
+    var cbMarketing = document.getElementById('cozy-consent-marketing');
+    if (current) {
+        if (cbAnalytics) cbAnalytics.checked = !!current.analytics;
+        if (cbMarketing) cbMarketing.checked = !!current.marketing;
+    }
+    cozySyncConsentOffset(true);
+}
+function cozyCommitConsent(prefs) {
+    var value = cozyEncodeConsent(prefs);
+    cozySetCookie('cozy_consent', value, 180);
+    if (typeof window.cozyApplyConsent === 'function') {
+        window.cozyApplyConsent(prefs);
+    } else {
+        if (prefs.analytics && typeof window.cozyLoadGA === 'function') window.cozyLoadGA();
+        if ((prefs.analytics || prefs.marketing) && typeof window.cozyLoadGTM === 'function') window.cozyLoadGTM();
+    }
+    cozyHideConsentBanner();
+    document.dispatchEvent(new CustomEvent('cozy:consent-updated', { detail: prefs }));
+    if (prefs.analytics || prefs.marketing) {
+        document.dispatchEvent(new CustomEvent('cozy:consent-granted', { detail: prefs }));
+    }
+}
+function cozyInitConsent() {
+    var raw = cozyGetCookie('cozy_consent');
+    var prefs = typeof window.cozyParseConsent === 'function' ? window.cozyParseConsent(raw) : null;
+    if (prefs) {
+        if (typeof window.cozyApplyConsent === 'function') {
+            window.cozyApplyConsent(prefs);
+        }
+        return;
+    }
+    cozyShowConsentBanner(false);
 }
 document.addEventListener('DOMContentLoaded', cozyInitConsent);
 window.cozyAcceptConsent = function () {
-    cozySetCookie('cozy_consent', 'granted', 180);
-    if (typeof window.cozyLoadGA === 'function') window.cozyLoadGA();
-    if (typeof window.cozyLoadGTM === 'function') window.cozyLoadGTM();
-    var banner = document.getElementById('cozy-consent-banner');
-    if (banner) banner.remove();
-    /* Lets any other consent-gated script (future ad pixels) start
-       without having to know about this banner's internals. */
-    document.dispatchEvent(new CustomEvent('cozy:consent-granted'));
+    cozyCommitConsent({ analytics: true, marketing: true });
 };
 window.cozyRejectConsent = function () {
-    cozySetCookie('cozy_consent', 'denied', 180);
+    cozyCommitConsent({ analytics: false, marketing: false });
+};
+window.cozyToggleConsentPrefs = function () {
+    var panel = document.getElementById('cozy-consent-prefs');
     var banner = document.getElementById('cozy-consent-banner');
-    if (banner) banner.remove();
+    if (!panel) return;
+    var willOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    var toggleBtn = banner ? banner.querySelector('[data-action="consent-toggle-prefs"]') : null;
+    if (toggleBtn) toggleBtn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    cozySyncConsentOffset(true);
+};
+window.cozySaveConsentPrefs = function () {
+    var cbAnalytics = document.getElementById('cozy-consent-analytics');
+    var cbMarketing = document.getElementById('cozy-consent-marketing');
+    cozyCommitConsent({
+        analytics: !!(cbAnalytics && cbAnalytics.checked),
+        marketing: !!(cbMarketing && cbMarketing.checked)
+    });
 };
 window.cozyOpenCookieSettings = function () {
     var banner = document.getElementById('cozy-consent-banner');
     if (banner) {
-        banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        var prevTransition = banner.style.transition;
-        var prevShadow = banner.style.boxShadow;
-        banner.style.transition = 'box-shadow 0.2s ease';
-        banner.style.boxShadow = '0 0 0 3px #6ee7b7';
-        setTimeout(function () {
-            banner.style.boxShadow = prevShadow;
-            banner.style.transition = prevTransition;
-        }, 1200);
+        cozyShowConsentBanner(true);
+        banner.scrollIntoView({ behavior: 'smooth', block: 'end' });
         return;
     }
     document.cookie = 'cozy_consent=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax';
@@ -607,6 +681,12 @@ document.addEventListener('click', function (e) {
         case 'consent-reject':
             window.cozyRejectConsent();
             break;
+        case 'consent-toggle-prefs':
+            if (window.cozyToggleConsentPrefs) window.cozyToggleConsentPrefs();
+            break;
+        case 'consent-save':
+            if (window.cozySaveConsentPrefs) window.cozySaveConsentPrefs();
+            break;
         case 'open-cookie-settings':
             window.cozyOpenCookieSettings();
             break;
@@ -631,6 +711,11 @@ document.addEventListener('click', function (e) {
         case 'close-newsletter-modal':
             window.closeNewsletterModal();
             break;
+        case 'sticky-add-to-cart':
+            if (typeof window.cozyTriggerStickyAddToCart === 'function') {
+                window.cozyTriggerStickyAddToCart();
+            }
+            break;
         /* begin_checkout is no longer pushed from the drawer link — it fires on
            the checkout page itself (functions.php), which counts every route in. */
     }
@@ -649,6 +734,11 @@ document.addEventListener('click', function (e) {
             break;
         case 'close-newsletter-modal':
             window.closeNewsletterModal();
+            break;
+        case 'sticky-add-to-cart':
+            if (typeof window.cozyTriggerStickyAddToCart === 'function') {
+                window.cozyTriggerStickyAddToCart();
+            }
             break;
     }
 });
@@ -803,10 +893,12 @@ document.addEventListener('click', function (e) {
                 if (fragments) {
                     cozyReplaceFragments(fragments);
                 }
-                var badge = document.getElementById('cart-badge');
-                if (!badge) return;
-                var count = parseInt(badge.textContent.trim(), 10) || 0;
-                badge.classList.toggle('hidden', count === 0);
+                ['cart-badge', 'cart-badge-mobile'].forEach(function (id) {
+                    var badge = document.getElementById(id);
+                    if (!badge) return;
+                    var count = parseInt(badge.textContent.trim(), 10) || 0;
+                    badge.classList.toggle('hidden', count === 0);
+                });
             });
         }
     }
@@ -1803,7 +1895,8 @@ document.addEventListener('click', function (e) {
             }
         } catch(e) {}
 
-        if (saved) {
+        var isCheckoutOrCart = document.body.classList.contains('woocommerce-checkout') || document.body.classList.contains('woocommerce-cart');
+        if (saved && !document.body.classList.contains('woocommerce-checkout')) {
             window.toggleUltraCozy();
         }
 
@@ -1860,7 +1953,7 @@ document.addEventListener('click', function (e) {
         // on mobile; LCP stops being recorded at the first scroll, so this keeps it out.
         try {
             var modalDismissed = localStorage.getItem('cozy_newsletter_modal_dismissed');
-            if (!modalDismissed && document.getElementById('cozy-newsletter-modal')) {
+            if (!isCheckoutOrCart && !modalDismissed && document.getElementById('cozy-newsletter-modal')) {
                 var nlOpened = false;
                 var openNlOnce = function () {
                     if (nlOpened || localStorage.getItem('cozy_newsletter_modal_dismissed')) return;
@@ -1895,6 +1988,188 @@ document.addEventListener('click', function (e) {
                 });
             });
         }
+
+        // Mobile sticky Add-to-Cart bar on single product pages
+        (function initMobileStickyAtc() {
+            var bar = document.getElementById('cozy-sticky-atc');
+            var form = document.querySelector('.cozy-single-product form.cart');
+            var mainBtn = form ? form.querySelector('.single_add_to_cart_button') : null;
+            if (!bar || !form || !mainBtn) return;
+
+            var stickyBtn = document.getElementById('cozy-sticky-atc-btn');
+            var stickyPrice = document.getElementById('cozy-sticky-atc-price');
+            var initialPriceHtml = stickyPrice ? stickyPrice.innerHTML : '';
+
+            function setStickyVisible(show) {
+                var isMobile = window.matchMedia('(max-width: 767px)').matches;
+                var visible = !!(show && isMobile);
+                bar.classList.toggle('is-visible', visible);
+                bar.setAttribute('aria-hidden', visible ? 'false' : 'true');
+                document.body.classList.toggle('cozy-sticky-atc-visible', visible);
+                if (visible) {
+                    document.documentElement.style.setProperty('--cozy-sticky-atc-h', (bar.offsetHeight || 74) + 'px');
+                } else {
+                    document.documentElement.style.removeProperty('--cozy-sticky-atc-h');
+                }
+            }
+
+            if ('IntersectionObserver' in window) {
+                var observer = new IntersectionObserver(function (entries) {
+                    var entry = entries[0];
+                    // Show sticky bar only after the main button has scrolled past the top
+                    var passedAbove = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+                    setStickyVisible(passedAbove);
+                }, { threshold: 0 });
+                observer.observe(mainBtn);
+            }
+
+            window.addEventListener('resize', function () {
+                if (!window.matchMedia('(max-width: 767px)').matches) {
+                    setStickyVisible(false);
+                }
+            }, { passive: true });
+
+            if (typeof jQuery !== 'undefined' && form.classList.contains('variations_form')) {
+                jQuery(form)
+                    .on('found_variation.cozySticky', function (e, variation) {
+                        if (stickyPrice && variation && variation.price_html) {
+                            stickyPrice.innerHTML = variation.price_html;
+                        }
+                        if (stickyBtn) {
+                            stickyBtn.textContent = (variation && variation.is_in_stock === false) ? 'Sin stock' : 'Añadir al carrito';
+                        }
+                    })
+                    .on('reset_data.cozySticky', function () {
+                        if (stickyPrice) stickyPrice.innerHTML = initialPriceHtml;
+                        if (stickyBtn) stickyBtn.textContent = 'Elegir opción';
+                    });
+            }
+
+            window.cozyTriggerStickyAddToCart = function () {
+                if (mainBtn.disabled || mainBtn.classList.contains('disabled') || mainBtn.classList.contains('wc-variation-selection-needed')) {
+                    var target = form.querySelector('table.variations') || form;
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    var firstSelect = form.querySelector('table.variations select');
+                    if (firstSelect) {
+                        setTimeout(function () { firstSelect.focus(); }, 350);
+                    }
+                    return;
+                }
+                mainBtn.click();
+            };
+        })();
+
+        // Packlink PRO 4.5+ Drop-Off / InPost Checkout Blocks UX & reliability bridge
+        (function initPacklinkCheckoutEnhancements() {
+            var modal = document.getElementById('pl-picker-modal');
+            var checkoutRoot = document.querySelector('.wc-block-checkout');
+            if (!modal && !checkoutRoot) return;
+
+            var backdrop = null;
+            if (modal) {
+                backdrop = document.getElementById('cozy-pl-backdrop');
+                if (!backdrop) {
+                    backdrop = document.createElement('div');
+                    backdrop.id = 'cozy-pl-backdrop';
+                    backdrop.setAttribute('aria-hidden', 'true');
+                    modal.parentNode.insertBefore(backdrop, modal);
+                }
+
+                var closeBtn = document.getElementById('pl-picker-modal-close');
+                if (closeBtn) {
+                    closeBtn.setAttribute('role', 'button');
+                    closeBtn.setAttribute('tabindex', '0');
+                    closeBtn.setAttribute('aria-label', 'Cerrar selector de puntos de recogida');
+                    closeBtn.addEventListener('keydown', function (e) {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            modal.style.display = 'none';
+                        }
+                    });
+                }
+
+                function syncModalUi() {
+                    var isOpen = window.getComputedStyle(modal).display !== 'none';
+                    document.documentElement.classList.toggle('cozy-pl-modal-open', isOpen);
+                    document.body.classList.toggle('cozy-pl-modal-open', isOpen);
+                    if (backdrop) backdrop.classList.toggle('is-open', isOpen);
+                }
+
+                backdrop.addEventListener('click', function () {
+                    modal.style.display = 'none';
+                    syncModalUi();
+                });
+
+                document.addEventListener('keydown', function (e) {
+                    if (e.key === 'Escape' && document.body.classList.contains('cozy-pl-modal-open')) {
+                        modal.style.display = 'none';
+                        syncModalUi();
+                    }
+                });
+
+                var modalObserver = new MutationObserver(syncModalUi);
+                modalObserver.observe(modal, { attributes: true, attributeFilter: ['style', 'class'] });
+                syncModalUi();
+            }
+
+            // Watchdog: Packlink's own init() runs once on window.onload and stops polling after 10s.
+            // If shipping rates appear later (e.g. after entering postcode) without the button mounted, re-init safely.
+            var lastInitTs = 0;
+            function ensurePacklinkInitialized() {
+                if (!window.Packlink || !window.Packlink.blockCheckout || typeof window.Packlink.blockCheckout.init !== 'function') {
+                    return;
+                }
+                var now = Date.now();
+                if (now - lastInitTs < 1200) return;
+                var checkedPacklink = document.querySelector('.wc-block-components-shipping-rates-control input[type="radio"][value^="packlink_shipping_method:"]:checked');
+                var hasBtn = !!document.querySelector('.wc-block-components-shipping-rates-control #packlink-drop-off-picker');
+                if (checkedPacklink && !hasBtn) {
+                    lastInitTs = now;
+                    window.Packlink.blockCheckout.init();
+                }
+            }
+
+            // Keep checkout validation errors visible below the sticky header
+            function scrollBannerIntoView(el) {
+                if (!el) return;
+                var header = document.getElementById('masthead');
+                var offset = (header ? header.offsetHeight : 96) + 18;
+                var rect = el.getBoundingClientRect();
+                if (rect.top < offset || rect.top > window.innerHeight - 60) {
+                    window.scrollTo({
+                        top: Math.max(0, window.scrollY + rect.top - offset),
+                        behavior: 'smooth'
+                    });
+                }
+            }
+
+            if (checkoutRoot) {
+                var lastErrorText = '';
+                var checkoutObserver = new MutationObserver(function () {
+                    ensurePacklinkInitialized();
+
+                    var noLoc = document.getElementById('no-drop-off-locations-message');
+                    if (noLoc && window.getComputedStyle(noLoc).display !== 'none' && !noLoc.dataset.cozyScrolled) {
+                        noLoc.dataset.cozyScrolled = '1';
+                        scrollBannerIntoView(noLoc);
+                    } else if (noLoc && window.getComputedStyle(noLoc).display === 'none') {
+                        delete noLoc.dataset.cozyScrolled;
+                    }
+
+                    var errBanner = document.querySelector('.woocommerce-checkout .wc-block-components-notice-banner.is-error');
+                    if (errBanner) {
+                        var txt = (errBanner.textContent || '').trim();
+                        if (txt && txt !== lastErrorText) {
+                            lastErrorText = txt;
+                            scrollBannerIntoView(errBanner);
+                        }
+                    } else {
+                        lastErrorText = '';
+                    }
+                });
+                checkoutObserver.observe(checkoutRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['style', 'class'] });
+            }
+        })();
     });
 
 })();
