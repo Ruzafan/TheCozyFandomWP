@@ -50,27 +50,6 @@ window.closeFavorites = function () {
     if (overlay) overlay.classList.add('hidden');
     };
 
-/* ---------- NEWSLETTER POPUP MODAL ---------- */
-window.openNewsletterModal = function () {
-    var modal = document.getElementById('cozy-newsletter-modal');
-    if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        document.body.style.overflow = 'hidden';
-    }
-};
-window.closeNewsletterModal = function () {
-    var modal = document.getElementById('cozy-newsletter-modal');
-    if (modal) {
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
-        document.body.style.overflow = '';
-        try {
-            localStorage.setItem('cozy_newsletter_modal_dismissed', 'true');
-        } catch (e) {}
-    }
-};
-
 /* ---------- COOKIE CONSENT BANNER ---------- */
 function cozySetCookie(name, value, days) {
     var expires = new Date(Date.now() + days * 864e5).toUTCString();
@@ -697,9 +676,6 @@ document.addEventListener('click', function (e) {
         case 'close-oracle':
             if (window.cozyCloseOracle) window.cozyCloseOracle();
             break;
-        case 'close-newsletter-modal':
-            window.closeNewsletterModal();
-            break;
         case 'sticky-add-to-cart':
             if (typeof window.cozyTriggerStickyAddToCart === 'function') {
                 window.cozyTriggerStickyAddToCart();
@@ -721,9 +697,6 @@ document.addEventListener('click', function (e) {
         case 'close-oracle':
             if (window.cozyCloseOracle) window.cozyCloseOracle();
             break;
-        case 'close-newsletter-modal':
-            window.closeNewsletterModal();
-            break;
         case 'sticky-add-to-cart':
             if (typeof window.cozyTriggerStickyAddToCart === 'function') {
                 window.cozyTriggerStickyAddToCart();
@@ -744,10 +717,6 @@ document.addEventListener('click', function (e) {
 
 document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
-        var newsletterModal = document.getElementById('cozy-newsletter-modal');
-        if (newsletterModal && !newsletterModal.classList.contains('hidden')) {
-            window.closeNewsletterModal();
-        }
         window.closeFilters();
         window.closeFavorites();
         window.closeLoginModal();
@@ -1949,57 +1918,14 @@ document.addEventListener('click', function (e) {
         setTimeout(formatCozyEmptyCart, 600);
         setTimeout(cleanEmptyNotices, 600);
 
-        // Auto-open newsletter popup modal for first-time visitors — only once they
-        // engage (scroll past half a screen, or desktop exit intent). Opening it on a
-        // timer made the modal the page's LCP element and is an intrusive interstitial
-        // on mobile; LCP stops being recorded at the first scroll, so this keeps it out.
-        try {
-            var modalDismissed = localStorage.getItem('cozy_newsletter_modal_dismissed');
-            if (!isCheckoutOrCart && !modalDismissed && document.getElementById('cozy-newsletter-modal')) {
-                var nlOpened = false;
-                var openNlOnce = function () {
-                    if (nlOpened || localStorage.getItem('cozy_newsletter_modal_dismissed')) return;
-                    if (document.body && document.body.classList.contains('cozy-consent-visible')) return;
-                    nlOpened = true;
-                    window.removeEventListener('scroll', onNlScroll);
-                    document.removeEventListener('mouseout', onNlExit);
-                    window.openNewsletterModal();
-                };
-                var onNlScroll = function () {
-                    if (window.scrollY > window.innerHeight * 0.5) openNlOnce();
-                };
-                var onNlExit = function (e) {
-                    if (!e.relatedTarget && e.clientY <= 0) openNlOnce();
-                };
-                window.addEventListener('scroll', onNlScroll, { passive: true });
-                document.addEventListener('mouseout', onNlExit);
-            }
-        } catch (e) {}
-
-        // Dismiss modal permanently when form inside modal is submitted
-        var modalEl = document.getElementById('cozy-newsletter-modal');
-        if (modalEl) {
-            var modalForms = modalEl.querySelectorAll('form');
-            modalForms.forEach(function (f) {
-                f.addEventListener('submit', function () {
-                    try {
-                        localStorage.setItem('cozy_newsletter_modal_dismissed', 'true');
-                    } catch (e) {}
-                    setTimeout(function () {
-                        window.closeNewsletterModal();
-                    }, 2000);
-                });
-            });
-        }
-
-        // GA4 micro-conversions: Hostinger Reach / popup newsletter subscriptions (generate_lead)
+        // GA4 micro-conversions: Hostinger Reach newsletter subscriptions (generate_lead)
         // and WhatsApp clicks (whatsapp_click)
         var lastLeadTs = 0;
         document.addEventListener('submit', function (e) {
             var form = e.target;
             if (!form || !form.matches) return;
-            var isReachOrModal = form.closest('#cozy-newsletter-modal, .cozy-reach-form, .hostinger-reach-block-subscription-form-wrapper');
-            if (!isReachOrModal) return;
+            var isReachForm = form.closest('.cozy-reach-form, .hostinger-reach-block-subscription-form-wrapper');
+            if (!isReachForm) return;
             var emailField = form.querySelector('input[type="email"]');
             if (emailField && (!emailField.value || !emailField.checkValidity())) return;
             if (Date.now() - lastLeadTs < 3000) return;
@@ -2008,7 +1934,7 @@ document.addEventListener('click', function (e) {
                 gtag('event', 'generate_lead', {
                     currency: 'EUR',
                     value: 0,
-                    method: form.closest('#cozy-newsletter-modal') ? 'newsletter_popup' : 'newsletter_reach'
+                    method: 'newsletter_reach'
                 });
             }
         }, true);
