@@ -881,11 +881,17 @@ document.addEventListener('click', function (e) {
                     };
                 }
                 if (typeof gtag === 'function' && gaItem) {
-                    gtag('event', 'add_to_cart', {
-                        currency: 'EUR',
-                        value: (gaItem.price || 0) * (gaItem.quantity || 1),
-                        items: [gaItem]
-                    });
+                    var atcKey = String(gaItem.item_id || '') + '|' + String(gaItem.quantity || 1);
+                    var nowAtc = Date.now();
+                    if (window._cozyLastAtcKey !== atcKey || (nowAtc - (window._cozyLastAtcTs || 0)) > 1200) {
+                        window._cozyLastAtcKey = atcKey;
+                        window._cozyLastAtcTs  = nowAtc;
+                        gtag('event', 'add_to_cart', {
+                            currency: 'EUR',
+                            value: (gaItem.price || 0) * (gaItem.quantity || 1),
+                            items: [gaItem]
+                        });
+                    }
                 }
             });
 
@@ -1082,6 +1088,13 @@ document.addEventListener('click', function (e) {
                         statusBox.textContent = '🌿 ¡Bienvenida/o al Cozy Club! Te hemos enviado tu 5% de descuento.';
                         statusBox.className = 'cozy-newsletter-status text-center py-2 text-xs font-bold text-cozy-mint';
                         if (emailInput) emailInput.value = '';
+                        if (typeof gtag === 'function') {
+                            gtag('event', 'generate_lead', {
+                                currency: 'EUR',
+                                value: 0,
+                                method: 'newsletter_footer'
+                            });
+                        }
                     } else {
                         statusBox.textContent = (res.data && res.data.message) || 'Ha ocurrido un error. Inténtalo de nuevo.';
                         statusBox.className = 'cozy-newsletter-status text-center py-2 text-xs font-bold text-red-500';
@@ -1988,6 +2001,36 @@ document.addEventListener('click', function (e) {
                 });
             });
         }
+
+        // GA4 micro-conversions: Hostinger Reach / popup newsletter subscriptions (generate_lead)
+        // and WhatsApp clicks (whatsapp_click)
+        var lastLeadTs = 0;
+        document.addEventListener('submit', function (e) {
+            var form = e.target;
+            if (!form || !form.matches) return;
+            var isReachOrModal = form.closest('#cozy-newsletter-modal, .cozy-reach-form, .hostinger-reach-block-subscription-form-wrapper');
+            if (!isReachOrModal) return;
+            var emailField = form.querySelector('input[type="email"]');
+            if (emailField && (!emailField.value || !emailField.checkValidity())) return;
+            if (Date.now() - lastLeadTs < 3000) return;
+            lastLeadTs = Date.now();
+            if (typeof gtag === 'function') {
+                gtag('event', 'generate_lead', {
+                    currency: 'EUR',
+                    value: 0,
+                    method: form.closest('#cozy-newsletter-modal') ? 'newsletter_popup' : 'newsletter_reach'
+                });
+            }
+        }, true);
+
+        document.addEventListener('click', function (e) {
+            var link = e.target && e.target.closest ? e.target.closest('a[href*="wa.me"], a[href*="api.whatsapp.com"]') : null;
+            if (!link || typeof gtag !== 'function') return;
+            gtag('event', 'whatsapp_click', {
+                link_url: link.href,
+                location: link.closest('.cozy-whatsapp-float, #cozy-whatsapp-btn') ? 'floating_button' : 'page_link'
+            });
+        });
 
         // Mobile sticky Add-to-Cart bar on single product pages
         (function initMobileStickyAtc() {

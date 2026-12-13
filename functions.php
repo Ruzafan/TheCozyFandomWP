@@ -41,13 +41,13 @@ add_action( 'wp_head', function() {
 }, 0 );
 
 /* ------------------------------------------------------------------ */
-/*  GOOGLE ANALYTICS (GA4) — gated behind cookie consent                */
+/*  GOOGLE ANALYTICS (GA4) — Consent Mode v2 Advanced                  */
 /* ------------------------------------------------------------------ */
-/* No analytics cookie or network request happens until the visitor accepts
-   the banner below (cozy_render_consent_banner()). Defining the dataLayer
-   array and a gtag() stub up front is safe on its own — pushing to a plain
-   JS array sets no cookie and contacts no server; the actual gtag.js script
-   (which is what starts the _ga cookies) only loads after consent. */
+/* Consent Mode v2 Advanced: all 4 storage signals default to 'denied'
+   before gtag.js loads. With denied consent, gtag.js sends cookieless
+   pings (no _ga cookies, ad click IDs redacted) so GA4 can model visits
+   and conversions while staying RGPD-compliant. Once the visitor accepts
+   cookies, consent updates to 'granted' seamlessly. */
 define( 'COZY_GA4_ID', 'G-3KDLH6MJ94' );
 
 add_action( 'wp_head', function() {
@@ -55,7 +55,15 @@ add_action( 'wp_head', function() {
     ?>
     <script>
         window.dataLayer = window.dataLayer || [];
-        function gtag(){ dataLayer.push(arguments); }
+        function gtag(){
+            /* Drop Site Kit's stripped WooCommerce add_to_cart duplicate —
+               our theme already sends full-fidelity add_to_cart with items[]. */
+            if ( arguments[0] === 'event' && arguments[1] === 'add_to_cart'
+                 && arguments[2] && arguments[2].googlesitekit_event_provider === 'woocommerce' ) {
+                return;
+            }
+            dataLayer.push(arguments);
+        }
 
         /* Google Consent Mode v2 (default denied until the visitor chooses).
            Pushed before GTM/gtag.js load so both read it immediately. */
@@ -66,6 +74,8 @@ add_action( 'wp_head', function() {
             analytics_storage: 'denied',
             wait_for_update: 500
         });
+        gtag('set', 'ads_data_redaction', true);
+        gtag('set', 'url_passthrough', true);
 
         window.cozyParseConsent = function (raw) {
             if ( 'all' === raw )       return { analytics: true,  marketing: true  };
@@ -111,22 +121,24 @@ add_action( 'wp_head', function() {
                     window.wp_set_consent('marketing', prefs.marketing ? 'allow' : 'deny');
                 } catch (e) {}
             }
-            if ( prefs.analytics ) {
-                window.cozyLoadGA();
-            }
+            window.cozyLoadGA();
             if ( ( prefs.analytics || prefs.marketing ) && typeof window.cozyLoadGTM === 'function' ) {
                 window.cozyLoadGTM();
             }
         };
 
         /* Read the visitor's real cookie client-side (LiteSpeed full-page cache safe).
-           Legacy "granted" stays analytics-only so prior choices aren't escalated. */
+           Always load gtag.js in Consent Mode v2 Advanced: if the visitor already
+           granted consent, the update above runs first; otherwise gtag.js runs in
+           cookieless ping mode (all signals denied). */
         (function () {
             var match = document.cookie.match(/(?:^|;\s*)cozy_consent=([^;]+)/);
             var raw   = match ? decodeURIComponent(match[1]) : '';
             var prefs = window.cozyParseConsent(raw);
             if ( prefs ) {
                 window.cozyApplyConsent(prefs);
+            } else {
+                window.cozyLoadGA();
             }
         })();
     </script>
@@ -323,8 +335,21 @@ add_action( 'wp_footer', function() {
            when "Realizar el pedido" is pressed. Classic selectors are kept
            in case the page is ever switched back to the shortcode. */
         var firedShipping = false, firedPayment = false, shippingTier = '', paymentType = '';
+        function readShippingTier() {
+            var checked = checkedValue(SHIP_SEL);
+            if (checked) return checked;
+            var lbl = document.querySelector('.wc-block-components-shipping-rates-control .wc-block-components-radio-control__label, .wc-block-components-totals-shipping .wc-block-components-totals-item__label');
+            return lbl ? lbl.textContent.trim().slice(0, 60) : 'default_shipping';
+        }
+        function readPaymentType() {
+            var checked = checkedValue(PAY_SEL);
+            if (checked) return checked;
+            var active = document.querySelector('.wc-block-components-radio-control-accordion-option--checked input[type="radio"]');
+            return active ? active.value : 'default_payment';
+        }
         function shipping(tier) {
             if (tier) shippingTier = tier;
+            if (!shippingTier) shippingTier = readShippingTier();
             if (firedShipping) return;
             firedShipping = true;
             ga('add_shipping_info', { currency: 'EUR', value: checkoutValue, shipping_tier: shippingTier, items: items });
@@ -332,6 +357,7 @@ add_action( 'wp_footer', function() {
         }
         function payment(type) {
             if (type) paymentType = type;
+            if (!paymentType) paymentType = readPaymentType();
             if (firedPayment) return;
             firedPayment = true;
             ga('add_payment_info', { currency: 'EUR', value: checkoutValue, payment_type: paymentType, items: items });
@@ -343,19 +369,34 @@ add_action( 'wp_footer', function() {
         }
         var SHIP_SEL = '.wc-block-components-shipping-rates-control input[type="radio"], .woocommerce-shipping-methods input, #shipping_method input';
         var PAY_SEL  = 'input[name="radio-control-wc-payment-method-options"], input[name="payment_method"]';
+        var ADDR_SEL = '#shipping-postcode, #billing-postcode, #shipping-city, #billing-city';
+        var PLACE_ORDER_SEL = '.wc-block-components-checkout-place-order-button, .wc-block-checkout__actions_row button[type="button"], .wc-block-checkout__actions_row button[type="submit"], #place_order';
 
         document.body.addEventListener('change', function (e) {
             if (!e.target.matches) return;
             if (e.target.matches(SHIP_SEL)) shipping(e.target.value);
             if (e.target.matches(PAY_SEL))  payment(e.target.value);
+            if (e.target.matches(ADDR_SEL) && e.target.value && e.target.value.trim().length >= 4) {
+                shipping(readShippingTier());
+            }
         });
 
         var submittedAt = 0;
         document.body.addEventListener('click', function (e) {
-            if (!e.target.closest || !e.target.closest('.wc-block-components-checkout-place-order-button, #place_order')) return;
-            submittedAt = Date.now();
-            shipping(checkedValue(SHIP_SEL));
-            payment(checkedValue(PAY_SEL));
+            if (!e.target.closest) return;
+            if (e.target.closest(PLACE_ORDER_SEL)) {
+                submittedAt = Date.now();
+                shipping(readShippingTier());
+                payment(readPaymentType());
+                return;
+            }
+            /* Express Checkout (Apple Pay, Google Pay, PayPal Express) */
+            var expressBtn = e.target.closest('.wc-block-components-express-payment button, .wc-block-components-express-payment [role="button"], .wc-block-components-express-payment iframe');
+            if (expressBtn) {
+                submittedAt = Date.now();
+                shipping(readShippingTier());
+                payment('express_checkout');
+            }
         }, true);
 
         /* checkout_error — the order was rejected (missing field, card
