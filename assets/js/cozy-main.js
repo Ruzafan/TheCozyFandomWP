@@ -88,6 +88,7 @@ function cozyGetCookie(name) {
 function cozySyncConsentOffset(show) {
     if (!document.body) return;
     document.body.classList.toggle('cozy-consent-visible', !!show);
+    document.documentElement.style.removeProperty('--cozy-consent-h');
 }
 function cozyEncodeConsent(prefs) {
     if (prefs.analytics && prefs.marketing) return 'all';
